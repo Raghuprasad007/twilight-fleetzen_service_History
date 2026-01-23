@@ -1,0 +1,231 @@
+DECLARE 
+    v_transaction_count INTEGER;
+    v_latest_event trip_events%ROWTYPE;
+    v_payment_decision TEXT;
+    v_route_rule dpay_route_rules%ROWTYPE;
+    v_staff_assignment trip_staff_assignments%ROWTYPE;
+    v_driver_payment_option driver_payment_option_meta%ROWTYPE;
+    v_extra_staff_rule dpay_staff_rules%ROWTYPE;
+    v_total_amount NUMERIC := 0;
+BEGIN
+    -- Log trigger invocation (optional)
+    BEGIN
+        PERFORM log_debug(FORMAT('Trigger invoked for trip %s: Status changed from %s to %s', 
+                                  NEW.trip_id, OLD.trip_status, NEW.trip_status));
+    EXCEPTION WHEN undefined_function THEN
+        NULL;
+    END;
+
+    -- Step 1: Transaction safety check
+    SELECT COUNT(*) INTO v_transaction_count 
+    FROM dpay_transactions 
+    WHERE trip_id = NEW.trip_id AND status != 'Unsettled'::dpay_transaction_status_enum;
+
+    IF v_transaction_count > 0 THEN
+        BEGIN
+            PERFORM log_debug(FORMAT('Cannot edit trip %s, transactions already settled', NEW.trip_id));
+        EXCEPTION WHEN undefined_function THEN
+            NULL;
+        END;
+        RAISE EXCEPTION 'Cannot edit trip, transactions already settled';
+    END IF;
+
+    -- Delete existing unsettled transactions
+    DELETE FROM dpay_transactions 
+    WHERE trip_id = NEW.trip_id AND status = 'Unsettled'::dpay_transaction_status_enum;
+
+    -- Step 2: Determine payment decision
+    CASE 
+        WHEN NEW.trip_status IN ('Scheduled', 'In-Progress') THEN
+            v_payment_decision := 'NO_PAYMENT';
+
+        WHEN NEW.trip_status = 'Completed' THEN
+            v_payment_decision := 'FULL_PAYMENT';
+
+        WHEN NEW.trip_status IN ('Cancelled', 'Breakdown') THEN
+            -- Fetch latest event's decision
+            SELECT * INTO v_latest_event 
+            FROM trip_events 
+            WHERE trip_id = NEW.trip_id 
+            ORDER BY event_timestamp DESC 
+            LIMIT 1;
+
+            
+            IF FOUND THEN
+                BEGIN
+                PERFORM log_debug(FORMAT('XXTrigger invoked for trip %s: Status changed from %s to %s, %s', 
+                                        NEW.trip_id, OLD.trip_status, NEW.trip_status, v_latest_event.id));
+                EXCEPTION WHEN undefined_function THEN
+                    NULL;
+                END;
+                
+                v_payment_decision := COALESCE(v_latest_event.payment_decision, 'NO_PAYMENT');
+            END IF;
+        
+    END CASE;
+    
+    BEGIN
+        PERFORM log_debug(FORMAT('XXTrigger invoked for trip %s: Status changed from %s to %s, %s', 
+                                  NEW.trip_id, OLD.trip_status, NEW.trip_status,v_payment_decision));
+    EXCEPTION WHEN undefined_function THEN
+        NULL;
+    END;
+
+    -- Step 3: Process driver earnings
+    FOR v_staff_assignment IN 
+        SELECT * FROM trip_staff_assignments 
+        WHERE trip_id = NEW.trip_id AND staff_type = 'Driver'
+    LOOP
+        -- Skip if NO_PAYMENT
+        IF v_payment_decision = 'NO_PAYMENT' THEN
+            CONTINUE;
+        END IF;
+
+        -- Fetch route rules
+        SELECT * INTO v_route_rule 
+        FROM dpay_route_rules 
+        WHERE service_id = NEW.service_id 
+        ORDER BY effective_from_date DESC 
+        LIMIT 1;
+
+        -- Fetch driver's payment option
+        SELECT * INTO v_driver_payment_option 
+        FROM driver_payment_option_meta 
+        JOIN drivers ON drivers.payment_option = driver_payment_option_meta.option_key 
+        WHERE drivers.driver_id = v_staff_assignment.staff_id;
+
+        v_total_amount := 0;
+
+        -- === FULL PAYMENT ===
+        IF v_payment_decision = 'FULL_PAYMENT' THEN
+            IF v_driver_payment_option.option_key = 'BATTA_AND_SALARY' THEN
+                v_total_amount := v_route_rule.batta_amount + v_route_rule.salary_component;
+
+                INSERT INTO dpay_transactions (
+                    transaction_id, staff_id, trip_id, transaction_type, amount, 
+                    status, transaction_date, staff_type, settlement_id, settlement_detail_id
+                ) VALUES (
+                    gen_random_uuid(), v_staff_assignment.staff_id, NEW.trip_id,
+                    'Batta_Earned', v_route_rule.batta_amount, 'Unsettled', 
+                    NEW.departure_datetime, 'Driver', NULL, NULL
+                );
+
+                INSERT INTO dpay_transactions (
+                    transaction_id, staff_id, trip_id, transaction_type, amount, 
+                    status, transaction_date, staff_type, settlement_id, settlement_detail_id
+                ) VALUES (
+                    gen_random_uuid(), v_staff_assignment.staff_id, NEW.trip_id,
+                    'Salary_Earned', v_route_rule.salary_component, 'Unsettled', 
+                    NEW.departure_datetime, 'Driver', NULL, NULL
+                );
+
+            ELSIF v_driver_payment_option.option_key = 'ONLY_BATTA' THEN
+                v_total_amount := v_route_rule.batta_amount + v_route_rule.salary_component;
+
+                INSERT INTO dpay_transactions (
+                    transaction_id, staff_id, trip_id, transaction_type, amount, 
+                    status, transaction_date, staff_type, settlement_id, settlement_detail_id
+                ) VALUES (
+                    gen_random_uuid(), v_staff_assignment.staff_id, NEW.trip_id,
+                    'Batta_Earned', v_total_amount, 'Unsettled', 
+                    NEW.departure_datetime, 'Driver', NULL, NULL
+                );
+
+            ELSIF v_driver_payment_option.option_key = 'ONLY_SALARY' THEN
+                v_total_amount := v_route_rule.batta_amount + v_route_rule.salary_component;
+
+                INSERT INTO dpay_transactions (
+                    transaction_id, staff_id, trip_id, transaction_type, amount, 
+                    status, transaction_date, staff_type, settlement_id, settlement_detail_id
+                ) VALUES (
+                    gen_random_uuid(), v_staff_assignment.staff_id, NEW.trip_id,
+                    'Salary_Earned', v_total_amount, 'Unsettled', 
+                    NEW.departure_datetime, 'Driver', NULL, NULL
+                );
+            END IF;
+
+            -- Extra salary rules
+            SELECT * INTO v_extra_staff_rule 
+            FROM dpay_staff_rules 
+            WHERE staff_id = v_staff_assignment.staff_id 
+              AND staff_type = 'Driver'
+              AND NEW.departure_datetime::date BETWEEN start_date AND COALESCE(end_date, NEW.departure_datetime::date)
+              AND (service_ids IS NULL OR NEW.service_id = ANY(service_ids))
+            LIMIT 1;
+
+            IF FOUND THEN
+                INSERT INTO dpay_transactions (
+                    transaction_id, staff_id, trip_id, transaction_type, amount, 
+                    status, transaction_date, staff_type, settlement_id, settlement_detail_id
+                ) VALUES (
+                    gen_random_uuid(), v_staff_assignment.staff_id, NEW.trip_id,
+                    'Added_Salary', v_extra_staff_rule.extra_amount, 'Unsettled', 
+                    NEW.departure_datetime, 'Driver', NULL, NULL
+                );
+            END IF;
+
+        -- === ONLY HALT BATTA ===
+        ELSIF v_payment_decision = 'ONLY_HALT_BATTA' THEN
+            v_total_amount := v_route_rule.halt_batta_amount;
+
+            INSERT INTO dpay_transactions (
+                transaction_id, staff_id, trip_id, transaction_type, amount, 
+                status, transaction_date, staff_type, settlement_id, settlement_detail_id
+            ) VALUES (
+                gen_random_uuid(), v_staff_assignment.staff_id, NEW.trip_id,
+                'Halt_Batta_Earned', v_total_amount, 'Unsettled', 
+                NEW.departure_datetime, 'Driver', NULL, NULL
+            );
+        END IF;
+    END LOOP;
+
+    -- Step 4: Process helper earnings
+    FOR v_staff_assignment IN 
+        SELECT * FROM trip_staff_assignments 
+        WHERE trip_id = NEW.trip_id AND staff_type = 'Helper'
+    LOOP
+        IF v_payment_decision = 'NO_PAYMENT' THEN
+            CONTINUE;
+        END IF;
+
+        SELECT * INTO v_route_rule 
+        FROM dpay_route_rules 
+        WHERE service_id = NEW.service_id 
+        ORDER BY effective_from_date DESC 
+        LIMIT 1;
+
+        IF v_payment_decision = 'FULL_PAYMENT' THEN
+            INSERT INTO dpay_transactions (
+                transaction_id, staff_id, trip_id, transaction_type, amount, 
+                status, transaction_date, staff_type, settlement_id, settlement_detail_id
+            ) VALUES (
+                gen_random_uuid(), v_staff_assignment.staff_id, NEW.trip_id,
+                'Batta_Earned', COALESCE(v_route_rule.helper_batta_amount, 650), 'Unsettled', 
+                NEW.departure_datetime, 'Helper', NULL, NULL
+            );
+
+            IF COALESCE(v_route_rule.helper_salary_component, 0) > 0 THEN
+                INSERT INTO dpay_transactions (
+                    transaction_id, staff_id, trip_id, transaction_type, amount, 
+                    status, transaction_date, staff_type, settlement_id, settlement_detail_id
+                ) VALUES (
+                    gen_random_uuid(), v_staff_assignment.staff_id, NEW.trip_id,
+                    'Salary_Earned', v_route_rule.helper_salary_component, 'Unsettled', 
+                    NEW.departure_datetime, 'Helper', NULL, NULL
+                );
+            END IF;
+
+        ELSIF v_payment_decision = 'ONLY_HALT_BATTA' THEN
+            INSERT INTO dpay_transactions (
+                transaction_id, staff_id, trip_id, transaction_type, amount, 
+                status, transaction_date, staff_type, settlement_id, settlement_detail_id
+            ) VALUES (
+                gen_random_uuid(), v_staff_assignment.staff_id, NEW.trip_id,
+                'Halt_Batta_Earned', COALESCE(v_route_rule.helper_halt_batta_amount, 300), 'Unsettled', 
+                NEW.departure_datetime, 'Helper', NULL, NULL
+            );
+        END IF;
+    END LOOP;
+
+    RETURN NEW;
+END;

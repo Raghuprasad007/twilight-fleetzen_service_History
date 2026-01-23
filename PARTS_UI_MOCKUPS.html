@@ -1,0 +1,1182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Parts Display UI Patterns - Visual Mockups</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: #0a0a0a;
+            color: #e5e5e5;
+            padding: 20px;
+            line-height: 1.6;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        h1 {
+            color: #ffffff;
+            margin-bottom: 10px;
+            font-size: 28px;
+        }
+
+        .subtitle {
+            color: #a0a0a0;
+            margin-bottom: 40px;
+            font-size: 16px;
+        }
+
+        .pattern-section {
+            background: #1a1a1a;
+            border: 1px solid #2a2a2a;
+            border-radius: 12px;
+            padding: 30px;
+            margin-bottom: 40px;
+        }
+
+        .pattern-title {
+            color: #60a5fa;
+            font-size: 24px;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .pattern-number {
+            background: #3b82f6;
+            color: white;
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 18px;
+        }
+
+        .pattern-description {
+            color: #c0c0c0;
+            margin-bottom: 20px;
+            font-size: 14px;
+        }
+
+        .mockup-container {
+            background: #0f0f0f;
+            border: 2px solid #2a2a2a;
+            border-radius: 8px;
+            padding: 20px;
+            margin: 20px 0;
+            position: relative;
+        }
+
+        .mockup-label {
+            position: absolute;
+            top: -12px;
+            left: 20px;
+            background: #1a1a1a;
+            padding: 4px 12px;
+            border-radius: 4px;
+            font-size: 12px;
+            color: #888;
+            border: 1px solid #2a2a2a;
+        }
+
+        /* Mobile Frame */
+        .mobile-frame {
+            max-width: 375px;
+            margin: 0 auto;
+            background: #1a1a1a;
+            border: 2px solid #3a3a3a;
+            border-radius: 20px;
+            padding: 10px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+        }
+
+        .mobile-screen {
+            background: #0a0a0a;
+            border-radius: 12px;
+            padding: 16px;
+            min-height: 600px;
+        }
+
+        /* Service Card Base Styles */
+        .service-card {
+            background: #1a1a1a;
+            border-left: 4px solid #3b82f6;
+            border-radius: 8px;
+            padding: 16px;
+            margin-bottom: 12px;
+        }
+
+        .service-header {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 12px;
+        }
+
+        .service-date {
+            font-weight: 600;
+            font-size: 16px;
+            color: #fff;
+        }
+
+        .service-km {
+            font-weight: 700;
+            font-size: 16px;
+            color: #fff;
+        }
+
+        .service-job-card {
+            font-size: 12px;
+            color: #888;
+            text-align: right;
+        }
+
+        .service-dealer {
+            font-size: 11px;
+            color: #666;
+            text-align: right;
+            margin-top: 4px;
+        }
+
+        .parts-header {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: #60a5fa;
+            font-size: 14px;
+            font-weight: 500;
+            margin-top: 12px;
+            cursor: pointer;
+        }
+
+        /* Pattern 1: Accordion Cards */
+        .part-card-compact {
+            background: #252525;
+            border: 1px solid #333;
+            border-radius: 8px;
+            padding: 12px;
+            margin-bottom: 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .part-card-compact:hover {
+            background: #2a2a2a;
+            border-color: #444;
+        }
+
+        .part-card-compact.expanded {
+            background: #2a2a2a;
+            border-color: #3b82f6;
+        }
+
+        .part-info-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .part-number {
+            font-weight: 600;
+            color: #fff;
+            font-size: 13px;
+        }
+
+        .part-description {
+            color: #ccc;
+            font-size: 13px;
+            flex: 1;
+            margin-left: 12px;
+        }
+
+        .part-meta {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            font-size: 12px;
+        }
+
+        .badge {
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 11px;
+            font-weight: 500;
+        }
+
+        .badge-wty {
+            background: #1e3a8a;
+            color: #93c5fd;
+        }
+
+        .badge-paid {
+            background: #14532d;
+            color: #86efac;
+        }
+
+        .badge-foc {
+            background: #7c2d12;
+            color: #fdba74;
+        }
+
+        .part-details {
+            margin-top: 12px;
+            padding-top: 12px;
+            border-top: 1px solid #333;
+            font-size: 12px;
+            color: #aaa;
+        }
+
+        .show-more-btn {
+            text-align: center;
+            padding: 12px;
+            color: #60a5fa;
+            cursor: pointer;
+            font-size: 13px;
+            margin-top: 8px;
+        }
+
+        /* Pattern 2: Horizontal Chips */
+        .chips-container {
+            display: flex;
+            gap: 8px;
+            overflow-x: auto;
+            padding: 12px 0;
+            scrollbar-width: thin;
+            scrollbar-color: #333 #1a1a1a;
+        }
+
+        .chip {
+            background: #252525;
+            border: 1px solid #333;
+            border-radius: 20px;
+            padding: 8px 14px;
+            white-space: nowrap;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-size: 13px;
+        }
+
+        .chip:hover {
+            background: #2a2a2a;
+            border-color: #3b82f6;
+        }
+
+        .chip.active {
+            background: #3b82f6;
+            border-color: #60a5fa;
+            color: #fff;
+        }
+
+        .chip-qty {
+            background: #3b82f6;
+            color: #fff;
+            border-radius: 10px;
+            padding: 2px 6px;
+            font-size: 10px;
+            margin-left: 6px;
+        }
+
+        /* Pattern 3: Grouped Tabs */
+        .tabs-container {
+            margin-top: 12px;
+        }
+
+        .tabs {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+
+        .tab {
+            flex: 1;
+            padding: 10px;
+            background: #252525;
+            border: 1px solid #333;
+            border-radius: 6px;
+            text-align: center;
+            cursor: pointer;
+            font-size: 13px;
+            transition: all 0.2s;
+        }
+
+        .tab.active {
+            background: #3b82f6;
+            border-color: #60a5fa;
+            color: #fff;
+        }
+
+        .parts-list {
+            background: #1a1a1a;
+            border-radius: 6px;
+            padding: 12px;
+        }
+
+        .part-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 10px 0;
+            border-bottom: 1px solid #252525;
+        }
+
+        .part-row:last-child {
+            border-bottom: none;
+        }
+
+        .part-info {
+            flex: 1;
+        }
+
+        .part-row-number {
+            font-weight: 600;
+            color: #fff;
+            font-size: 13px;
+        }
+
+        .part-row-desc {
+            color: #aaa;
+            font-size: 12px;
+            margin-top: 2px;
+        }
+
+        /* Pattern 4: Summary Grid */
+        .summary-badge {
+            background: #252525;
+            border: 1px solid #333;
+            border-radius: 8px;
+            padding: 12px;
+            margin-top: 12px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .summary-badge:hover {
+            background: #2a2a2a;
+        }
+
+        .summary-text {
+            color: #ccc;
+            font-size: 14px;
+            margin-bottom: 8px;
+        }
+
+        .summary-breakdown {
+            display: flex;
+            gap: 12px;
+            font-size: 12px;
+            color: #888;
+        }
+
+        .view-details-btn {
+            text-align: center;
+            color: #60a5fa;
+            font-size: 13px;
+            margin-top: 8px;
+            cursor: pointer;
+        }
+
+        .grid-container {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+            margin-top: 16px;
+        }
+
+        .grid-card {
+            background: #252525;
+            border: 1px solid #333;
+            border-radius: 8px;
+            padding: 12px;
+        }
+
+        .grid-card-number {
+            font-weight: 600;
+            color: #fff;
+            font-size: 12px;
+            margin-bottom: 4px;
+        }
+
+        .grid-card-desc {
+            color: #aaa;
+            font-size: 11px;
+            margin-bottom: 8px;
+        }
+
+        .grid-card-meta {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 8px;
+        }
+
+        /* Pattern 5: Carousel */
+        .carousel-container {
+            margin-top: 12px;
+            position: relative;
+        }
+
+        .carousel-track {
+            display: flex;
+            gap: 12px;
+            overflow-x: auto;
+            scroll-snap-type: x mandatory;
+            scrollbar-width: none;
+            -ms-overflow-style: none;
+        }
+
+        .carousel-track::-webkit-scrollbar {
+            display: none;
+        }
+
+        .carousel-card {
+            min-width: 140px;
+            background: #252525;
+            border: 1px solid #333;
+            border-radius: 8px;
+            padding: 12px;
+            scroll-snap-align: start;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .carousel-card.active {
+            border-color: #3b82f6;
+            background: #1e3a8a;
+        }
+
+        .carousel-dots {
+            display: flex;
+            justify-content: center;
+            gap: 6px;
+            margin-top: 12px;
+        }
+
+        .dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: #333;
+            cursor: pointer;
+        }
+
+        .dot.active {
+            background: #3b82f6;
+        }
+
+        .detail-panel {
+            background: #252525;
+            border: 1px solid #333;
+            border-radius: 8px;
+            padding: 16px;
+            margin-top: 16px;
+        }
+
+        .detail-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+            border-bottom: 1px solid #333;
+        }
+
+        .detail-row:last-child {
+            border-bottom: none;
+        }
+
+        .detail-label {
+            color: #888;
+            font-size: 12px;
+        }
+
+        .detail-value {
+            color: #fff;
+            font-size: 12px;
+            font-weight: 500;
+        }
+
+        .interaction-flow {
+            background: #1a1a1a;
+            border: 1px solid #2a2a2a;
+            border-radius: 8px;
+            padding: 16px;
+            margin-top: 20px;
+        }
+
+        .flow-title {
+            color: #60a5fa;
+            font-size: 14px;
+            font-weight: 600;
+            margin-bottom: 12px;
+        }
+
+        .flow-step {
+            color: #ccc;
+            font-size: 13px;
+            margin-bottom: 8px;
+            padding-left: 20px;
+            position: relative;
+        }
+
+        .flow-step::before {
+            content: "→";
+            position: absolute;
+            left: 0;
+            color: #3b82f6;
+        }
+
+        .why-solves {
+            background: #1a1a1a;
+            border-left: 3px solid #10b981;
+            border-radius: 4px;
+            padding: 16px;
+            margin-top: 20px;
+        }
+
+        .why-title {
+            color: #10b981;
+            font-size: 14px;
+            font-weight: 600;
+            margin-bottom: 12px;
+        }
+
+        .why-point {
+            color: #ccc;
+            font-size: 13px;
+            margin-bottom: 6px;
+            padding-left: 16px;
+            position: relative;
+        }
+
+        .why-point::before {
+            content: "✓";
+            position: absolute;
+            left: 0;
+            color: #10b981;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Parts Display UI Patterns</h1>
+        <p class="subtitle">5 Modern Solutions for Mobile Service History Feed</p>
+
+        <!-- Pattern 1: Accordion Cards -->
+        <div class="pattern-section">
+            <div class="pattern-title">
+                <div class="pattern-number">1</div>
+                <span>Collapsible Accordion with Compact Cards</span>
+            </div>
+            <p class="pattern-description">
+                Replace table with vertical stack of compact part cards. Each card shows essential info inline, with tap-to-expand detail view.
+            </p>
+
+            <div class="mockup-container">
+                <div class="mockup-label">Mobile View (375px)</div>
+                <div class="mobile-frame">
+                    <div class="mobile-screen">
+                        <div class="service-card">
+                            <div class="service-header">
+                                <div>
+                                    <div class="service-date">Mar 15, 2024</div>
+                                    <div class="service-km">45,230 km</div>
+                                </div>
+                                <div>
+                                    <div class="service-job-card">JC-2024-1234</div>
+                                    <div class="service-dealer">📍 ABC Motors, Mumbai</div>
+                                </div>
+                            </div>
+                            <div class="parts-header">
+                                📦 12 parts used ▼
+                            </div>
+                            
+                            <div class="part-card-compact">
+                                <div class="part-info-row">
+                                    <div>
+                                        <span class="part-number">P100-456</span>
+                                        <span class="part-description">Oil Filter</span>
+                                    </div>
+                                    <div class="part-meta">
+                                        <span style="color: #888;">Qty: 2</span>
+                                        <span class="badge badge-wty">WTY</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="part-card-compact expanded">
+                                <div class="part-info-row">
+                                    <div>
+                                        <span class="part-number">P200-789</span>
+                                        <span class="part-description">Brake Pads</span>
+                                    </div>
+                                    <div class="part-meta">
+                                        <span style="color: #888;">Qty: 1</span>
+                                        <span class="badge badge-paid">PAID</span>
+                                    </div>
+                                </div>
+                                <div class="part-details">
+                                    Last Used: 30,000 km ago @ 15,230 km<br>
+                                    Claim: CL-2024-001
+                                </div>
+                            </div>
+
+                            <div class="part-card-compact">
+                                <div class="part-info-row">
+                                    <div>
+                                        <span class="part-number">P300-123</span>
+                                        <span class="part-description">Air Filter</span>
+                                    </div>
+                                    <div class="part-meta">
+                                        <span style="color: #888;">Qty: 1</span>
+                                        <span class="badge badge-wty">WTY</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="show-more-btn">Show 9 more parts ▼</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="interaction-flow">
+                <div class="flow-title">Interaction Flow</div>
+                <div class="flow-step">Initial: Shows first 3-4 parts as compact cards</div>
+                <div class="flow-step">Tap part card: Expands to show full details</div>
+                <div class="flow-step">Tap "Show X more": Expands remaining parts</div>
+                <div class="flow-step">Collapse: Tap again to minimize</div>
+            </div>
+
+            <div class="why-solves">
+                <div class="why-title">Why It Solves the Problem</div>
+                <div class="why-point">Space Efficient: ~40px per card vs 60-80px table rows</div>
+                <div class="why-point">Progressive Disclosure: Details only when needed</div>
+                <div class="why-point">Mobile-Friendly: Large tap targets, no horizontal scroll</div>
+                <div class="why-point">Visual Hierarchy: Important info visible at a glance</div>
+            </div>
+        </div>
+
+        <!-- Pattern 2: Horizontal Chips -->
+        <div class="pattern-section">
+            <div class="pattern-title">
+                <div class="pattern-number">2</div>
+                <span>Horizontal Scrollable Chips with Modal Detail</span>
+            </div>
+            <p class="pattern-description">
+                Display parts as horizontal scrollable chips/tags. Tap a chip to open bottom sheet modal with full details.
+            </p>
+
+            <div class="mockup-container">
+                <div class="mockup-label">Mobile View (375px)</div>
+                <div class="mobile-frame">
+                    <div class="mobile-screen">
+                        <div class="service-card">
+                            <div class="service-header">
+                                <div>
+                                    <div class="service-date">Mar 15, 2024</div>
+                                    <div class="service-km">45,230 km</div>
+                                </div>
+                                <div>
+                                    <div class="service-job-card">JC-2024-1234</div>
+                                    <div class="service-dealer">📍 ABC Motors, Mumbai</div>
+                                </div>
+                            </div>
+                            <div class="parts-header">
+                                📦 Parts Used:
+                            </div>
+                            
+                            <div class="chips-container">
+                                <div class="chip active">
+                                    P100-456
+                                    <span class="chip-qty">2</span>
+                                </div>
+                                <div class="chip">
+                                    P200-789
+                                    <span class="chip-qty">1</span>
+                                </div>
+                                <div class="chip">
+                                    P300-123
+                                    <span class="chip-qty">1</span>
+                                </div>
+                                <div class="chip">
+                                    P400-456
+                                    <span class="chip-qty">3</span>
+                                </div>
+                                <div class="chip">
+                                    P500-789
+                                    <span class="chip-qty">1</span>
+                                </div>
+                                <div class="chip">
+                                    P600-123
+                                    <span class="chip-qty">2</span>
+                                </div>
+                                <div class="chip">
+                                    P700-456
+                                    <span class="chip-qty">1</span>
+                                </div>
+                            </div>
+
+                            <div style="margin-top: 16px; padding: 12px; background: #252525; border-radius: 8px; border: 1px solid #333;">
+                                <div style="display: flex; justify-content: space-between; margin-bottom: 12px;">
+                                    <div style="color: #fff; font-weight: 600; font-size: 14px;">Part Details</div>
+                                    <div style="color: #888; cursor: pointer;">×</div>
+                                </div>
+                                <div class="detail-row">
+                                    <span class="detail-label">Part Number:</span>
+                                    <span class="detail-value">P100-456</span>
+                                </div>
+                                <div class="detail-row">
+                                    <span class="detail-label">Description:</span>
+                                    <span class="detail-value">Oil Filter</span>
+                                </div>
+                                <div class="detail-row">
+                                    <span class="detail-label">Quantity:</span>
+                                    <span class="detail-value">2</span>
+                                </div>
+                                <div class="detail-row">
+                                    <span class="detail-label">Billing Type:</span>
+                                    <span class="badge badge-wty" style="display: inline-block;">WTY</span>
+                                </div>
+                                <div class="detail-row">
+                                    <span class="detail-label">Last Used At:</span>
+                                    <span class="detail-value">30,000 km ago</span>
+                                </div>
+                                <div class="detail-row">
+                                    <span class="detail-label">Claim Number:</span>
+                                    <span class="detail-value">CL-2024-001</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="interaction-flow">
+                <div class="flow-title">Interaction Flow</div>
+                <div class="flow-step">Initial: Parts as horizontal scrollable chips</div>
+                <div class="flow-step">Chip shows: Part Number + Quantity badge</div>
+                <div class="flow-step">Tap chip: Opens bottom sheet with full details</div>
+                <div class="flow-step">Swipe chips: Navigate horizontally through parts</div>
+                <div class="flow-step">Close: Swipe down or tap X to close modal</div>
+            </div>
+
+            <div class="why-solves">
+                <div class="why-title">Why It Solves the Problem</div>
+                <div class="why-point">Minimal Vertical Space: Only ~60px height regardless of part count</div>
+                <div class="why-point">Fast Scanning: Visual chips allow quick part identification</div>
+                <div class="why-point">Detail on Demand: Full info without cluttering feed</div>
+                <div class="why-point">Native Mobile Pattern: Bottom sheets are familiar iOS/Android pattern</div>
+            </div>
+        </div>
+
+        <!-- Pattern 3: Grouped Tabs -->
+        <div class="pattern-section">
+            <div class="pattern-title">
+                <div class="pattern-number">3</div>
+                <span>Grouped Tabs by Billing Type</span>
+            </div>
+            <p class="pattern-description">
+                Group parts by billing type (WTY/PAID/FOC) with tab navigation. Each tab shows compact list of parts in that category.
+            </p>
+
+            <div class="mockup-container">
+                <div class="mockup-label">Mobile View (375px)</div>
+                <div class="mobile-frame">
+                    <div class="mobile-screen">
+                        <div class="service-card">
+                            <div class="service-header">
+                                <div>
+                                    <div class="service-date">Mar 15, 2024</div>
+                                    <div class="service-km">45,230 km</div>
+                                </div>
+                                <div>
+                                    <div class="service-job-card">JC-2024-1234</div>
+                                    <div class="service-dealer">📍 ABC Motors, Mumbai</div>
+                                </div>
+                            </div>
+                            <div class="parts-header">
+                                📦 12 parts used
+                            </div>
+                            
+                            <div class="tabs-container">
+                                <div class="tabs">
+                                    <div class="tab active">WTY: 5</div>
+                                    <div class="tab">PAID: 6</div>
+                                    <div class="tab">FOC: 1</div>
+                                </div>
+                                <div class="parts-list">
+                                    <div class="part-row">
+                                        <div class="part-info">
+                                            <div class="part-row-number">P100-456</div>
+                                            <div class="part-row-desc">Oil Filter</div>
+                                        </div>
+                                        <div style="display: flex; align-items: center; gap: 12px;">
+                                            <span style="color: #888; font-size: 12px;">Qty: 2</span>
+                                            <span class="badge badge-wty">WTY</span>
+                                        </div>
+                                    </div>
+                                    <div class="part-row">
+                                        <div class="part-info">
+                                            <div class="part-row-number">P300-123</div>
+                                            <div class="part-row-desc">Air Filter</div>
+                                        </div>
+                                        <div style="display: flex; align-items: center; gap: 12px;">
+                                            <span style="color: #888; font-size: 12px;">Qty: 1</span>
+                                            <span class="badge badge-wty">WTY</span>
+                                        </div>
+                                    </div>
+                                    <div class="part-row">
+                                        <div class="part-info">
+                                            <div class="part-row-number">P400-456</div>
+                                            <div class="part-row-desc">Fuel Filter</div>
+                                        </div>
+                                        <div style="display: flex; align-items: center; gap: 12px;">
+                                            <span style="color: #888; font-size: 12px;">Qty: 1</span>
+                                            <span class="badge badge-wty">WTY</span>
+                                        </div>
+                                    </div>
+                                    <div class="part-row">
+                                        <div class="part-info">
+                                            <div class="part-row-number">P500-789</div>
+                                            <div class="part-row-desc">Spark Plugs</div>
+                                        </div>
+                                        <div style="display: flex; align-items: center; gap: 12px;">
+                                            <span style="color: #888; font-size: 12px;">Qty: 1</span>
+                                            <span class="badge badge-wty">WTY</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="interaction-flow">
+                <div class="flow-title">Interaction Flow</div>
+                <div class="flow-step">Initial: Shows first tab (WTY if exists, else PAID)</div>
+                <div class="flow-step">Tab Navigation: Tap tabs to switch WTY/PAID/FOC</div>
+                <div class="flow-step">Part List: Compact rows show Part No., Description, Quantity</div>
+                <div class="flow-step">Tap Part Row: Expands inline for Last Used At and Claim Number</div>
+                <div class="flow-step">Visual Count: Tab badges show part count per category</div>
+            </div>
+
+            <div class="why-solves">
+                <div class="why-title">Why It Solves the Problem</div>
+                <div class="why-point">Reduced Cognitive Load: Users see relevant parts by billing type</div>
+                <div class="why-point">Space Efficient: Only shows one category at a time (~4-6 parts max)</div>
+                <div class="why-point">Quick Filtering: Natural grouping helps find warranty vs paid parts</div>
+                <div class="why-point">Scalable: Works well even with 20+ parts (distributed across tabs)</div>
+            </div>
+        </div>
+
+        <!-- Pattern 4: Summary Grid -->
+        <div class="pattern-section">
+            <div class="pattern-title">
+                <div class="pattern-number">4</div>
+                <span>Summary Badge with Expandable Grid</span>
+            </div>
+            <p class="pattern-description">
+                Show summary badge (e.g., "12 parts: 5 WTY, 6 PAID, 1 FOC") that expands to responsive grid of part cards.
+            </p>
+
+            <div class="mockup-container">
+                <div class="mockup-label">Mobile View (375px) - Collapsed</div>
+                <div class="mobile-frame">
+                    <div class="mobile-screen">
+                        <div class="service-card">
+                            <div class="service-header">
+                                <div>
+                                    <div class="service-date">Mar 15, 2024</div>
+                                    <div class="service-km">45,230 km</div>
+                                </div>
+                                <div>
+                                    <div class="service-job-card">JC-2024-1234</div>
+                                    <div class="service-dealer">📍 ABC Motors, Mumbai</div>
+                                </div>
+                            </div>
+                            
+                            <div class="summary-badge">
+                                <div class="summary-text">📦 12 parts: 5 WTY • 6 PAID • 1 FOC</div>
+                                <div class="view-details-btn">View Details ▼</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mockup-container" style="margin-top: 20px;">
+                <div class="mockup-label">Mobile View (375px) - Expanded</div>
+                <div class="mobile-frame">
+                    <div class="mobile-screen">
+                        <div class="service-card">
+                            <div class="service-header">
+                                <div>
+                                    <div class="service-date">Mar 15, 2024</div>
+                                    <div class="service-km">45,230 km</div>
+                                </div>
+                                <div>
+                                    <div class="service-job-card">JC-2024-1234</div>
+                                    <div class="service-dealer">📍 ABC Motors, Mumbai</div>
+                                </div>
+                            </div>
+                            
+                            <div class="summary-badge">
+                                <div class="summary-text">📦 12 parts: 5 WTY • 6 PAID • 1 FOC</div>
+                                <div class="view-details-btn">Hide Details ▲</div>
+                            </div>
+
+                            <div class="grid-container">
+                                <div class="grid-card">
+                                    <div class="grid-card-number">P100-456</div>
+                                    <div class="grid-card-desc">Oil Filter</div>
+                                    <div class="grid-card-meta">
+                                        <span style="color: #888; font-size: 11px;">Qty: 2</span>
+                                        <span class="badge badge-wty">WTY</span>
+                                    </div>
+                                </div>
+                                <div class="grid-card">
+                                    <div class="grid-card-number">P200-789</div>
+                                    <div class="grid-card-desc">Brake Pads</div>
+                                    <div class="grid-card-meta">
+                                        <span style="color: #888; font-size: 11px;">Qty: 1</span>
+                                        <span class="badge badge-paid">PAID</span>
+                                    </div>
+                                </div>
+                                <div class="grid-card">
+                                    <div class="grid-card-number">P300-123</div>
+                                    <div class="grid-card-desc">Air Filter</div>
+                                    <div class="grid-card-meta">
+                                        <span style="color: #888; font-size: 11px;">Qty: 1</span>
+                                        <span class="badge badge-wty">WTY</span>
+                                    </div>
+                                </div>
+                                <div class="grid-card">
+                                    <div class="grid-card-number">P400-456</div>
+                                    <div class="grid-card-desc">Fuel Filter</div>
+                                    <div class="grid-card-meta">
+                                        <span style="color: #888; font-size: 11px;">Qty: 1</span>
+                                        <span class="badge badge-paid">PAID</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="interaction-flow">
+                <div class="flow-title">Interaction Flow</div>
+                <div class="flow-step">Collapsed: Shows summary badge with part counts by type</div>
+                <div class="flow-step">Tap "View Details": Expands to 2-column grid (mobile) or 3-column (tablet)</div>
+                <div class="flow-step">Part Card: Shows Part No., Description, Quantity, Bill To badge</div>
+                <div class="flow-step">Tap Card: Opens modal or expands inline for Last Used At and Claim Number</div>
+                <div class="flow-step">Collapse: Tap "Hide Details" to collapse back to summary</div>
+            </div>
+
+            <div class="why-solves">
+                <div class="why-title">Why It Solves the Problem</div>
+                <div class="why-point">Minimal Initial Height: Summary badge is only ~50px</div>
+                <div class="why-point">Visual Grid: Efficient use of horizontal space (2-3 columns)</div>
+                <div class="why-point">Quick Overview: Summary badge gives instant context</div>
+                <div class="why-point">Scalable: Grid layout handles 15+ parts without feeling overwhelming</div>
+            </div>
+        </div>
+
+        <!-- Pattern 5: Carousel -->
+        <div class="pattern-section">
+            <div class="pattern-title">
+                <div class="pattern-number">5</div>
+                <span>Swipeable Carousel with Detail Panel</span>
+            </div>
+            <p class="pattern-description">
+                Display parts in horizontal carousel. Swipe to browse parts, with detail panel below showing full info for selected part.
+            </p>
+
+            <div class="mockup-container">
+                <div class="mockup-label">Mobile View (375px)</div>
+                <div class="mobile-frame">
+                    <div class="mobile-screen">
+                        <div class="service-card">
+                            <div class="service-header">
+                                <div>
+                                    <div class="service-date">Mar 15, 2024</div>
+                                    <div class="service-km">45,230 km</div>
+                                </div>
+                                <div>
+                                    <div class="service-job-card">JC-2024-1234</div>
+                                    <div class="service-dealer">📍 ABC Motors, Mumbai</div>
+                                </div>
+                            </div>
+                            <div class="parts-header">
+                                📦 12 parts used
+                            </div>
+                            
+                            <div class="carousel-container">
+                                <div class="carousel-track">
+                                    <div class="carousel-card active">
+                                        <div style="font-weight: 600; color: #fff; font-size: 13px; margin-bottom: 4px;">P100-456</div>
+                                        <div style="color: #aaa; font-size: 12px; margin-bottom: 8px;">Oil Filter</div>
+                                        <div style="display: flex; justify-content: space-between; align-items: center;">
+                                            <span style="color: #888; font-size: 11px;">Qty: 2</span>
+                                            <span class="badge badge-wty">WTY</span>
+                                        </div>
+                                    </div>
+                                    <div class="carousel-card">
+                                        <div style="font-weight: 600; color: #fff; font-size: 13px; margin-bottom: 4px;">P200-789</div>
+                                        <div style="color: #aaa; font-size: 12px; margin-bottom: 8px;">Brake Pads</div>
+                                        <div style="display: flex; justify-content: space-between; align-items: center;">
+                                            <span style="color: #888; font-size: 11px;">Qty: 1</span>
+                                            <span class="badge badge-paid">PAID</span>
+                                        </div>
+                                    </div>
+                                    <div class="carousel-card">
+                                        <div style="font-weight: 600; color: #fff; font-size: 13px; margin-bottom: 4px;">P300-123</div>
+                                        <div style="color: #aaa; font-size: 12px; margin-bottom: 8px;">Air Filter</div>
+                                        <div style="display: flex; justify-content: space-between; align-items: center;">
+                                            <span style="color: #888; font-size: 11px;">Qty: 1</span>
+                                            <span class="badge badge-wty">WTY</span>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="carousel-dots">
+                                    <div class="dot active"></div>
+                                    <div class="dot"></div>
+                                    <div class="dot"></div>
+                                    <div class="dot"></div>
+                                    <div class="dot"></div>
+                                </div>
+                            </div>
+
+                            <div class="detail-panel">
+                                <div class="detail-row">
+                                    <span class="detail-label">Part Number:</span>
+                                    <span class="detail-value">P100-456</span>
+                                </div>
+                                <div class="detail-row">
+                                    <span class="detail-label">Description:</span>
+                                    <span class="detail-value">Oil Filter</span>
+                                </div>
+                                <div class="detail-row">
+                                    <span class="detail-label">Quantity:</span>
+                                    <span class="detail-value">2</span>
+                                </div>
+                                <div class="detail-row">
+                                    <span class="detail-label">Billing Type:</span>
+                                    <span class="badge badge-wty" style="display: inline-block;">WTY</span>
+                                </div>
+                                <div class="detail-row">
+                                    <span class="detail-label">Last Used At:</span>
+                                    <span class="detail-value">30,000 km ago @ 15,230 km</span>
+                                </div>
+                                <div class="detail-row">
+                                    <span class="detail-label">Claim Number:</span>
+                                    <span class="detail-value">CL-2024-001</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="interaction-flow">
+                <div class="flow-title">Interaction Flow</div>
+                <div class="flow-step">Initial: Carousel shows 2-3 part cards, detail panel shows first part</div>
+                <div class="flow-step">Swipe Left/Right: Navigate through parts in carousel</div>
+                <div class="flow-step">Tap Part Card: Selects that part and updates detail panel</div>
+                <div class="flow-step">Dot Indicators: Shows current position (e.g., 3 of 12)</div>
+                <div class="flow-step">Detail Panel: Always shows full info for currently selected part</div>
+            </div>
+
+            <div class="why-solves">
+                <div class="why-title">Why It Solves the Problem</div>
+                <div class="why-point">Fixed Height: Carousel + detail panel = ~200px total (vs 600-900px for table)</div>
+                <div class="why-point">Focused View: One part at a time reduces cognitive load</div>
+                <div class="why-point">Native Gesture: Swipe is intuitive on mobile</div>
+                <div class="why-point">Complete Info: Detail panel ensures all data is accessible</div>
+            </div>
+        </div>
+
+        <!-- Comparison Section -->
+        <div class="pattern-section" style="background: #1a1a1a; border: 2px solid #3b82f6;">
+            <div class="pattern-title" style="color: #60a5fa;">
+                <span>📊 Comparison & Recommendation</span>
+            </div>
+            
+            <div style="margin-top: 20px;">
+                <table style="width: 100%; border-collapse: collapse; color: #ccc; font-size: 13px;">
+                    <thead>
+                        <tr style="background: #252525; border-bottom: 2px solid #333;">
+                            <th style="padding: 12px; text-align: left; color: #fff;">Pattern</th>
+                            <th style="padding: 12px; text-align: center; color: #fff;">Initial Height</th>
+                            <th style="padding: 12px; text-align: center; color: #fff;">Mobile UX</th>
+                            <th style="padding: 12px; text-align: center; color: #fff;">Data Access</th>
+                            <th style="padding: 12px; text-align: center; color: #fff;">Complexity</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr style="border-bottom: 1px solid #252525;">
+                            <td style="padding: 12px;">1. Accordion Cards</td>
+                            <td style="padding: 12px; text-align: center;">~200px</td>
+                            <td style="padding: 12px; text-align: center;">⭐⭐⭐⭐⭐</td>
+                            <td style="padding: 12px; text-align: center;">⭐⭐⭐⭐</td>
+                            <td style="padding: 12px; text-align: center;">Medium</td>
+                        </tr>
+                        <tr style="border-bottom: 1px solid #252525;">
+                            <td style="padding: 12px;">2. Horizontal Chips</td>
+                            <td style="padding: 12px; text-align: center;">~60px</td>
+                            <td style="padding: 12px; text-align: center;">⭐⭐⭐⭐</td>
+                            <td style="padding: 12px; text-align: center;">⭐⭐⭐</td>
+                            <td style="padding: 12px; text-align: center;">Low</td>
+                        </tr>
+                        <tr style="border-bottom: 1px solid #252525;">
+                            <td style="padding: 12px;">3. Grouped Tabs</td>
+                            <td style="padding: 12px; text-align: center;">~180px</td>
+                            <td style="padding: 12px; text-align: center;">⭐⭐⭐⭐</td>
+                            <td style="padding: 12px; text-align: center;">⭐⭐⭐⭐⭐</td>
+                            <td style="padding: 12px; text-align: center;">Medium</td>
+                        </tr>
+                        <tr style="border-bottom: 1px solid #252525; background: #1e3a8a20;">
+                            <td style="padding: 12px; font-weight: 600; color: #60a5fa;">4. Summary Grid ⭐</td>
+                            <td style="padding: 12px; text-align: center; font-weight: 600;">~50px</td>
+                            <td style="padding: 12px; text-align: center; font-weight: 600;">⭐⭐⭐⭐⭐</td>
+                            <td style="padding: 12px; text-align: center; font-weight: 600;">⭐⭐⭐⭐</td>
+                            <td style="padding: 12px; text-align: center;">Medium</td>
+                        </tr>
+                        <tr>
+                            <td style="padding: 12px;">5. Carousel</td>
+                            <td style="padding: 12px; text-align: center;">~200px</td>
+                            <td style="padding: 12px; text-align: center;">⭐⭐⭐</td>
+                            <td style="padding: 12px; text-align: center;">⭐⭐⭐⭐</td>
+                            <td style="padding: 12px; text-align: center;">High</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div style="margin-top: 30px; padding: 20px; background: #1e3a8a20; border-radius: 8px; border-left: 4px solid #3b82f6;">
+                <div style="color: #60a5fa; font-weight: 600; font-size: 16px; margin-bottom: 12px;">🎯 Primary Recommendation: Pattern 4 (Summary Grid)</div>
+                <div style="color: #ccc; font-size: 14px; line-height: 1.8;">
+                    Best balance of space efficiency and data accessibility. Familiar expand/collapse interaction pattern. 
+                    Works excellently with 10-15 parts. Easy to implement with existing card components.
+                </div>
+                <div style="color: #60a5fa; font-weight: 600; font-size: 14px; margin-top: 16px; margin-bottom: 8px;">🔄 Secondary Choice: Pattern 1 (Accordion Cards)</div>
+                <div style="color: #ccc; font-size: 14px; line-height: 1.8;">
+                    Most flexible for varying part counts. Progressive disclosure feels natural. 
+                    All data visible without modal navigation.
+                </div>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

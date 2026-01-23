@@ -1,0 +1,76 @@
+/* Mobile-specific responsive utilities */
+
+/* Ensure all containers have proper mobile margins */
+@media (max-width: 768px) {
+    .container {
+      padding-left: 1rem;
+      padding-right: 1rem;
+    }
+  
+    /* Improve form input touch targets on mobile */
+    input, button, select, textarea {
+      min-height: 44px;
+    }
+  
+    /* Improve table scrolling on mobile */
+    .table-container {
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+  
+    /* Better touch targets for navigation */
+    .nav-link {
+      min-height: 48px;
+      display: flex;
+      align-items: center;
+    }
+  
+    /* Improve card layouts on mobile */
+    .card-grid {
+      grid-template-columns: 1fr;
+      gap: 1rem;
+    }
+  
+    /* Ensure dialogs are mobile-friendly */
+    .dialog-content {
+      margin: 1rem;
+      max-height: calc(100vh - 2rem);
+      overflow-y: auto;
+    }
+  
+    /* Better spacing for mobile forms */
+    .form-section {
+      margin-bottom: 1.5rem;
+    }
+  
+    /* Responsive text sizing */
+    .text-responsive {
+      font-size: 0.875rem;
+    }
+  
+    /* Mobile-friendly buttons */
+    .btn-mobile {
+      padding: 0.75rem 1rem;
+      min-height: 44px;
+    }
+  }
+  
+  /* Landscape orientation optimizations */
+  @media (max-width: 768px) and (orientation: landscape) {
+    .mobile-landscape-fix {
+      min-height: auto;
+    }
+  }
+  
+  /* Extra utilities for better mobile UX */
+  .touch-manipulation {
+    touch-action: manipulation;
+  }
+  
+  .scroll-smooth {
+    scroll-behavior: smooth;
+  }
+  
+  .tap-highlight-transparent {
+    -webkit-tap-highlight-color: transparent;
+  }

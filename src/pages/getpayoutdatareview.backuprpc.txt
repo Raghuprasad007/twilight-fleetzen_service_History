@@ -1,0 +1,584 @@
+
+DECLARE
+    result JSONB;
+BEGIN
+    WITH
+    -- Get all unsettled earnings for drivers and helpers (handle both trip-linked and non-trip transactions)
+    unsettled_earnings AS (
+        -- All driver and helper earnings (using LEFT JOIN to include non-trip transactions)
+        SELECT
+            dt.staff_id,
+            dt.staff_type,
+            dt.transaction_id,
+            dt.amount,
+            dt.transaction_type,
+            dt.transaction_date,
+            COALESCE(t.service_id, 'GENERAL') AS service_id,
+            COALESCE(s.pair_service_id, 'GENERAL') AS pair_service_id,
+            dt.trip_id,
+            COALESCE(t.vehicle_number, 'N/A') AS vehicle_number
+        FROM dpay_transactions dt
+        LEFT JOIN trips t ON dt.trip_id = t.trip_id
+        LEFT JOIN services s ON t.service_id = s.service_id
+        WHERE dt.staff_type IN ('Driver', 'Helper')
+          AND dt.status = 'Unsettled'
+          AND (
+              -- For trip-linked transactions, filter by trip departure date
+              (dt.trip_id IS NOT NULL AND t.departure_datetime::date BETWEEN start_date_in AND end_date_in) OR
+              -- For non-trip transactions, filter by transaction date
+              (dt.trip_id IS NULL AND dt.transaction_date::date BETWEEN start_date_in AND end_date_in)
+          )
+          AND (
+              (payout_type_in = 'Weekly_Batta' AND dt.transaction_type IN ('Batta_Earned', 'Halt_Batta_Earned')) OR
+              (payout_type_in = 'Monthly_Salary' AND dt.transaction_type IN ('Salary_Earned', 'Added_Salary', 'Incentive'))
+          )
+    ),
+
+    -- Group earnings by staff and service pair
+    grouped_earnings AS (
+        SELECT
+            staff_id,
+            staff_type,
+            CASE 
+                WHEN service_id = 'GENERAL' THEN 'GENERAL'
+                WHEN service_id < pair_service_id THEN service_id || '-' || pair_service_id
+                ELSE pair_service_id || '-' || service_id
+            END AS pair_key,
+            SUM(amount) AS gross_earnings,
+            COUNT(*) AS trip_count,
+            jsonb_agg(
+                jsonb_build_object(
+                    'transaction_id', transaction_id,
+                    'amount', amount,
+                    'transaction_type', transaction_type,
+                    'transaction_date', transaction_date,
+                    'trip_id', trip_id,
+                    'vehicle_number', vehicle_number
+                ) ORDER BY transaction_date DESC
+            ) AS settled_earnings
+        FROM unsettled_earnings
+        GROUP BY staff_id, staff_type, pair_key
+    ),
+
+    -- Get max earning per staff
+    staff_max_earning AS (
+        SELECT staff_id, staff_type, MAX(gross_earnings) AS max_earning
+        FROM grouped_earnings
+        GROUP BY staff_id, staff_type
+    ),
+
+    -- Get open deductions for all staff with earnings
+    open_deductions AS (
+        SELECT 
+            dt.staff_id,
+            dt.staff_type,
+            dt.transaction_id,
+            dt.transaction_type,
+            dt.amount,
+            dt.notes,
+            dt.transaction_date,
+            dt.amount + COALESCE((
+                SELECT SUM(repay.amount)
+                FROM dpay_transactions repay
+                WHERE repay.parent_transaction_id = dt.transaction_id
+            ), 0) AS remaining_balance
+        FROM dpay_transactions dt
+        WHERE dt.status = 'Unsettled'
+          AND dt.transaction_type IN ('Advance_Given', 'Penalty_Deduction')
+          AND dt.staff_id IN (SELECT DISTINCT staff_id FROM grouped_earnings)
+    ),
+
+    -- Combine all staff data
+    final_staff_data AS (
+        -- Drivers
+        SELECT
+            d.driver_id AS staff_id,
+            d.full_name AS staff_name,
+            'Driver' AS staff_type,
+            COALESCE((
+                SELECT jsonb_agg(
+                    jsonb_build_object(
+                        'pair_key', ge.pair_key,
+                        'gross_earnings', ge.gross_earnings,
+                        'trip_count', ge.trip_count,
+                        'settled_earnings', ge.settled_earnings
+                    ) ORDER BY ge.gross_earnings DESC
+                )
+                FROM grouped_earnings ge
+                WHERE ge.staff_id = d.driver_id AND ge.staff_type = 'Driver'
+            ), '[]'::jsonb) AS pair_earnings,
+            COALESCE((
+                SELECT jsonb_agg(
+                    jsonb_build_object(
+                        'transaction_id', od.transaction_id,
+                        'transaction_type', od.transaction_type,
+                        'remaining_balance', od.remaining_balance,
+                        'transaction_date', od.transaction_date,
+                        'notes', od.notes
+                    ) ORDER BY od.transaction_date ASC
+                )
+                FROM open_deductions od
+                WHERE od.staff_id = d.driver_id
+            ), '[]'::jsonb) AS open_deductions,
+            sme.max_earning
+        FROM drivers d
+        JOIN staff_max_earning sme ON d.driver_id = sme.staff_id AND sme.staff_type = 'Driver'
+        WHERE d.status = 'Active'
+
+        UNION ALL
+
+        -- Helpers
+        SELECT
+            h.helper_id AS staff_id,
+            h.full_name AS staff_name,
+            'Helper' AS staff_type,
+            COALESCE((
+                SELECT jsonb_agg(
+                    jsonb_build_object(
+                        'pair_key', ge.pair_key,
+                        'gross_earnings', ge.gross_earnings,
+                        'trip_count', ge.trip_count,
+                        'settled_earnings', ge.settled_earnings
+                    ) ORDER BY ge.gross_earnings DESC
+                )
+                FROM grouped_earnings ge
+                WHERE ge.staff_id = h.helper_id AND ge.staff_type = 'Helper'
+            ), '[]'::jsonb) AS pair_earnings,
+            COALESCE((
+                SELECT jsonb_agg(
+                    jsonb_build_object(
+                        'transaction_id', od.transaction_id,
+                        'transaction_type', od.transaction_type,
+                        'remaining_balance', od.remaining_balance,
+                        'transaction_date', od.transaction_date,
+                        'notes', od.notes
+                    ) ORDER BY od.transaction_date ASC
+                )
+                FROM open_deductions od
+                WHERE od.staff_id = h.helper_id
+            ), '[]'::jsonb) AS open_deductions,
+            sme.max_earning
+        FROM helpers h
+        JOIN staff_max_earning sme ON h.helper_id = sme.staff_id AND sme.staff_type = 'Helper'
+        WHERE h.status = 'Active'
+    )
+
+    SELECT jsonb_agg(
+        jsonb_build_object(
+            'staff_id', fsd.staff_id,
+            'staff_name', fsd.staff_name,
+            'staff_type', fsd.staff_type,
+            'pair_earnings', fsd.pair_earnings,
+            'open_deductions', fsd.open_deductions
+        ) ORDER BY fsd.staff_type ASC, fsd.max_earning DESC
+    )
+    INTO result
+    FROM final_staff_data fsd;
+
+    RETURN COALESCE(result, '[]'::jsonb);
+END;
+
+/////////////////////////////////////////////////////////////////
+
+
+
+
+
+
+
+///////////////////////////////////////////////////////////////////
+
+
+DECLARE
+    result JSONB;
+BEGIN
+    WITH
+    -- Get unsettled earnings for the specified staff type only
+    unsettled_earnings AS (
+        SELECT
+            dt.staff_id,
+            dt.staff_type,
+            dt.transaction_id,
+            dt.amount,
+            dt.transaction_type,
+            dt.transaction_date,
+            COALESCE(t.service_id, 'GENERAL') AS service_id,
+            COALESCE(s.pair_service_id, 'GENERAL') AS pair_service_id,
+            dt.trip_id,
+            COALESCE(t.vehicle_number, 'N/A') AS vehicle_number
+        FROM dpay_transactions dt
+        LEFT JOIN trips t ON dt.trip_id = t.trip_id
+        LEFT JOIN services s ON t.service_id = s.service_id
+        WHERE dt.staff_type = staff_type_in::trip_staff_type_enum  -- Cast to enum
+          AND dt.status = 'Unsettled'::dpay_transaction_status_enum
+          AND (
+              -- For trip-linked transactions, filter by trip departure date
+              (dt.trip_id IS NOT NULL AND t.departure_datetime::date BETWEEN start_date_in AND end_date_in) OR
+              -- For non-trip transactions, filter by transaction date
+              (dt.trip_id IS NULL AND dt.transaction_date::date BETWEEN start_date_in AND end_date_in)
+          )
+          AND (
+              (payout_type_in = 'Weekly_Batta' AND dt.transaction_type IN ('Batta_Earned'::dpay_transaction_type_enum, 'Halt_Batta_Earned'::dpay_transaction_type_enum)) OR
+              (payout_type_in = 'Monthly_Salary' AND dt.transaction_type IN ('Salary_Earned'::dpay_transaction_type_enum, 'Added_Salary'::dpay_transaction_type_enum, 'Incentive'::dpay_transaction_type_enum))
+          )
+    ),
+
+    -- Group earnings by staff and service pair
+    grouped_earnings AS (
+        SELECT
+            staff_id,
+            staff_type,
+            CASE 
+                WHEN service_id = 'GENERAL' THEN 'GENERAL'
+                WHEN service_id < pair_service_id THEN service_id || '-' || pair_service_id
+                ELSE pair_service_id || '-' || service_id
+            END AS pair_key,
+            SUM(amount) AS gross_earnings,
+            COUNT(*) AS trip_count,
+            jsonb_agg(
+                jsonb_build_object(
+                    'transaction_id', transaction_id,
+                    'amount', amount,
+                    'transaction_type', transaction_type,
+                    'transaction_date', transaction_date,
+                    'trip_id', trip_id,
+                    'vehicle_number', vehicle_number
+                ) ORDER BY transaction_date DESC
+            ) AS settled_earnings
+        FROM unsettled_earnings
+        GROUP BY staff_id, staff_type, pair_key
+    ),
+
+    -- Get max earning per staff
+    staff_max_earning AS (
+        SELECT staff_id, staff_type, MAX(gross_earnings) AS max_earning
+        FROM grouped_earnings
+        GROUP BY staff_id, staff_type
+    ),
+
+    -- Get open deductions for all staff with earnings
+    open_deductions AS (
+        SELECT 
+            dt.staff_id,
+            dt.staff_type,
+            dt.transaction_id,
+            dt.transaction_type,
+            dt.amount,
+            dt.notes,
+            dt.transaction_date,
+            dt.amount + COALESCE((
+                SELECT SUM(repay.amount)
+                FROM dpay_transactions repay
+                WHERE repay.parent_transaction_id = dt.transaction_id
+            ), 0) AS remaining_balance
+        FROM dpay_transactions dt
+        WHERE dt.status = 'Unsettled'::dpay_transaction_status_enum
+          AND dt.transaction_type IN ('Advance_Given'::dpay_transaction_type_enum, 'Penalty_Deduction'::dpay_transaction_type_enum)
+          AND dt.staff_type = staff_type_in::trip_staff_type_enum  -- Cast to enum
+          AND dt.staff_id IN (SELECT DISTINCT staff_id FROM grouped_earnings)
+    ),
+
+    -- Get staff data based on staff type
+    final_staff_data AS (
+        -- For Drivers
+        SELECT
+            d.driver_id AS staff_id,
+            d.full_name AS staff_name,
+            'Driver' AS staff_type,
+            COALESCE((
+                SELECT jsonb_agg(
+                    jsonb_build_object(
+                        'pair_key', ge.pair_key,
+                        'gross_earnings', ge.gross_earnings,
+                        'trip_count', ge.trip_count,
+                        'settled_earnings', ge.settled_earnings
+                    ) ORDER BY ge.gross_earnings DESC
+                )
+                FROM grouped_earnings ge
+                WHERE ge.staff_id = d.driver_id
+            ), '[]'::jsonb) AS pair_earnings,
+            COALESCE((
+                SELECT jsonb_agg(
+                    jsonb_build_object(
+                        'transaction_id', od.transaction_id,
+                        'transaction_type', od.transaction_type,
+                        'remaining_balance', od.remaining_balance,
+                        'transaction_date', od.transaction_date,
+                        'notes', od.notes
+                    ) ORDER BY od.transaction_date ASC
+                )
+                FROM open_deductions od
+                WHERE od.staff_id = d.driver_id
+            ), '[]'::jsonb) AS open_deductions,
+            sme.max_earning
+        FROM drivers d
+        JOIN staff_max_earning sme ON d.driver_id = sme.staff_id
+        WHERE d.status = 'Active'::driver_status_enum
+          AND staff_type_in = 'Driver'  -- Only include if we're looking for drivers
+
+        UNION ALL
+
+        -- For Helpers
+        SELECT
+            h.helper_id AS staff_id,
+            h.full_name AS staff_name,
+            'Helper' AS staff_type,
+            COALESCE((
+                SELECT jsonb_agg(
+                    jsonb_build_object(
+                        'pair_key', ge.pair_key,
+                        'gross_earnings', ge.gross_earnings,
+                        'trip_count', ge.trip_count,
+                        'settled_earnings', ge.settled_earnings
+                    ) ORDER BY ge.gross_earnings DESC
+                )
+                FROM grouped_earnings ge
+                WHERE ge.staff_id = h.helper_id
+            ), '[]'::jsonb) AS pair_earnings,
+            COALESCE((
+                SELECT jsonb_agg(
+                    jsonb_build_object(
+                        'transaction_id', od.transaction_id,
+                        'transaction_type', od.transaction_type,
+                        'remaining_balance', od.remaining_balance,
+                        'transaction_date', od.transaction_date,
+                        'notes', od.notes
+                    ) ORDER BY od.transaction_date ASC
+                )
+                FROM open_deductions od
+                WHERE od.staff_id = h.helper_id
+            ), '[]'::jsonb) AS open_deductions,
+            sme.max_earning
+        FROM helpers h
+        JOIN staff_max_earning sme ON h.helper_id = sme.staff_id
+        WHERE h.status = 'Active'::helper_status_enum
+          AND staff_type_in = 'Helper'  -- Only include if we're looking for helpers
+    )
+
+    SELECT jsonb_agg(
+        jsonb_build_object(
+            'staff_id', fsd.staff_id,
+            'staff_name', fsd.staff_name,
+            'staff_type', fsd.staff_type,
+            'pair_earnings', fsd.pair_earnings,
+            'open_deductions', fsd.open_deductions
+        ) ORDER BY fsd.max_earning DESC
+    )
+    INTO result
+    FROM final_staff_data fsd;
+
+    RETURN COALESCE(result, '[]'::jsonb);
+END;
+
+
+
+//////////////////////////////////////////////////////////////////
+
+
+
+
+DECLARE
+    result JSONB;
+BEGIN
+    WITH
+    -- Get unsettled earnings for the specified staff type
+    unsettled_earnings AS (
+        -- Transactions with direct trip links (mostly Salary_Earned, Batta_Earned)
+        SELECT
+            dt.staff_id,
+            dt.staff_type,
+            dt.transaction_id,
+            dt.amount,
+            dt.transaction_type,
+            dt.transaction_date,
+            t.service_id,
+            s.pair_service_id,
+            dt.trip_id,
+            t.vehicle_number
+        FROM dpay_transactions dt
+        JOIN trips t ON dt.trip_id = t.trip_id
+        JOIN services s ON t.service_id = s.service_id
+        WHERE dt.staff_type = staff_type_in::trip_staff_type_enum
+          AND dt.status = 'Unsettled'::dpay_transaction_status_enum
+          AND t.departure_datetime::date BETWEEN start_date_in AND end_date_in
+          AND (
+              (payout_type_in = 'Weekly_Batta' AND dt.transaction_type IN ('Batta_Earned'::dpay_transaction_type_enum, 'Halt_Batta_Earned'::dpay_transaction_type_enum)) OR
+              (payout_type_in = 'Monthly_Salary' AND dt.transaction_type IN ('Salary_Earned'::dpay_transaction_type_enum, 'Added_Salary'::dpay_transaction_type_enum, 'Incentive'::dpay_transaction_type_enum))
+          )
+
+        UNION ALL
+
+        -- Transactions without direct trip links (mostly Incentives) - link through assignments
+        SELECT
+            dt.staff_id,
+            dt.staff_type,
+            dt.transaction_id,
+            dt.amount,
+            dt.transaction_type,
+            dt.transaction_date,
+            t.service_id,
+            s.pair_service_id,
+            t.trip_id,
+            t.vehicle_number
+        FROM dpay_transactions dt
+        JOIN trip_staff_assignments tsa ON dt.staff_id = tsa.staff_id 
+            AND tsa.staff_type = staff_type_in::trip_staff_type_enum
+        JOIN trips t ON tsa.trip_id = t.trip_id 
+            AND t.departure_datetime::date = dt.transaction_date::date
+        JOIN services s ON t.service_id = s.service_id
+        WHERE dt.staff_type = staff_type_in::trip_staff_type_enum
+          AND dt.status = 'Unsettled'::dpay_transaction_status_enum
+          AND dt.trip_id IS NULL  -- Only for transactions without direct trip links
+          AND dt.transaction_date::date BETWEEN start_date_in AND end_date_in
+          AND (
+              (payout_type_in = 'Weekly_Batta' AND dt.transaction_type IN ('Batta_Earned'::dpay_transaction_type_enum, 'Halt_Batta_Earned'::dpay_transaction_type_enum)) OR
+              (payout_type_in = 'Monthly_Salary' AND dt.transaction_type IN ('Salary_Earned'::dpay_transaction_type_enum, 'Added_Salary'::dpay_transaction_type_enum, 'Incentive'::dpay_transaction_type_enum))
+          )
+    ),
+
+    -- Group earnings by staff and service pair
+    grouped_earnings AS (
+        SELECT
+            staff_id,
+            staff_type,
+            CASE 
+                WHEN service_id < COALESCE(pair_service_id, '') OR pair_service_id IS NULL THEN service_id || COALESCE('-' || pair_service_id, '')
+                ELSE pair_service_id || '-' || service_id
+            END AS pair_key,
+            SUM(amount) AS gross_earnings,
+            COUNT(*) AS trip_count,
+            jsonb_agg(
+                jsonb_build_object(
+                    'transaction_id', transaction_id,
+                    'amount', amount,
+                    'transaction_type', transaction_type,
+                    'transaction_date', transaction_date,
+                    'trip_id', trip_id,
+                    'vehicle_number', vehicle_number,
+                    'trip_status', 'Completed'
+                ) ORDER BY transaction_date DESC
+            ) AS settled_earnings
+        FROM unsettled_earnings
+        GROUP BY staff_id, staff_type, pair_key
+    ),
+
+    -- Get max earning per staff
+    staff_max_earning AS (
+        SELECT staff_id, staff_type, MAX(gross_earnings) AS max_earning
+        FROM grouped_earnings
+        GROUP BY staff_id, staff_type
+    ),
+
+    -- Get open deductions for all staff with earnings
+    open_deductions AS (
+        SELECT 
+            dt.staff_id,
+            dt.staff_type,
+            dt.transaction_id,
+            dt.transaction_type,
+            dt.amount,
+            dt.notes,
+            dt.transaction_date,
+            dt.amount + COALESCE((
+                SELECT SUM(repay.amount)
+                FROM dpay_transactions repay
+                WHERE repay.parent_transaction_id = dt.transaction_id
+            ), 0) AS remaining_balance
+        FROM dpay_transactions dt
+        WHERE dt.status = 'Unsettled'::dpay_transaction_status_enum
+          AND dt.transaction_type IN ('Advance_Given'::dpay_transaction_type_enum, 'Penalty_Deduction'::dpay_transaction_type_enum)
+          AND dt.staff_type = staff_type_in::trip_staff_type_enum
+          AND dt.staff_id IN (SELECT DISTINCT staff_id FROM grouped_earnings)
+    ),
+
+    -- Get staff data based on staff type
+    final_staff_data AS (
+        -- For Drivers
+        SELECT
+            d.driver_id AS staff_id,
+            d.full_name AS staff_name,
+            'Driver' AS staff_type,
+            COALESCE((
+                SELECT jsonb_agg(
+                    jsonb_build_object(
+                        'pair_key', ge.pair_key,
+                        'gross_earnings', ge.gross_earnings,
+                        'trip_count', ge.trip_count,
+                        'settled_earnings', ge.settled_earnings
+                    ) ORDER BY ge.gross_earnings DESC
+                )
+                FROM grouped_earnings ge
+                WHERE ge.staff_id = d.driver_id
+            ), '[]'::jsonb) AS pair_earnings,
+            COALESCE((
+                SELECT jsonb_agg(
+                    jsonb_build_object(
+                        'transaction_id', od.transaction_id,
+                        'transaction_type', od.transaction_type,
+                        'remaining_balance', od.remaining_balance,
+                        'transaction_date', od.transaction_date,
+                        'notes', od.notes
+                    ) ORDER BY od.transaction_date ASC
+                )
+                FROM open_deductions od
+                WHERE od.staff_id = d.driver_id
+            ), '[]'::jsonb) AS open_deductions,
+            sme.max_earning
+        FROM drivers d
+        JOIN staff_max_earning sme ON d.driver_id = sme.staff_id
+        WHERE d.status = 'Active'::driver_status_enum
+          AND staff_type_in = 'Driver'
+
+        UNION ALL
+
+        -- For Helpers
+        SELECT
+            h.helper_id AS staff_id,
+            h.full_name AS staff_name,
+            'Helper' AS staff_type,
+            COALESCE((
+                SELECT jsonb_agg(
+                    jsonb_build_object(
+                        'pair_key', ge.pair_key,
+                        'gross_earnings', ge.gross_earnings,
+                        'trip_count', ge.trip_count,
+                        'settled_earnings', ge.settled_earnings
+                    ) ORDER BY ge.gross_earnings DESC
+                )
+                FROM grouped_earnings ge
+                WHERE ge.staff_id = h.helper_id
+            ), '[]'::jsonb) AS pair_earnings,
+            COALESCE((
+                SELECT jsonb_agg(
+                    jsonb_build_object(
+                        'transaction_id', od.transaction_id,
+                        'transaction_type', od.transaction_type,
+                        'remaining_balance', od.remaining_balance,
+                        'transaction_date', od.transaction_date,
+                        'notes', od.notes
+                    ) ORDER BY od.transaction_date ASC
+                )
+                FROM open_deductions od
+                WHERE od.staff_id = h.helper_id
+            ), '[]'::jsonb) AS open_deductions,
+            sme.max_earning
+        FROM helpers h
+        JOIN staff_max_earning sme ON h.helper_id = sme.staff_id
+        WHERE h.status = 'Active'::helper_status_enum
+          AND staff_type_in = 'Helper'
+    )
+
+    SELECT jsonb_agg(
+        jsonb_build_object(
+            'staff_id', fsd.staff_id,
+            'staff_name', fsd.staff_name,
+            'staff_type', fsd.staff_type,
+            'pair_earnings', fsd.pair_earnings,
+            'open_deductions', fsd.open_deductions
+        ) ORDER BY fsd.max_earning DESC
+    )
+    INTO result
+    FROM final_staff_data fsd;
+
+    RETURN COALESCE(result, '[]'::jsonb);
+END;

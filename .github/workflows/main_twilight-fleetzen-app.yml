@@ -1,0 +1,55 @@
+name: Build and deploy Node.js app to Azure Web App
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node.js version
+        uses: actions/setup-node@v3
+        with:
+          node-version: '22.x'
+
+      - name: npm install and build
+        run: |
+          npm install
+          npm run build --if-present
+
+      - name: Verify build output
+        run: |
+          if [ ! -d "dist" ]; then
+            echo "Error: dist directory not found after build"
+            exit 1
+          fi
+          echo "Build output verified:"
+          ls -lh dist/ | head -10
+
+      - name: Install production dependencies only
+        run: |
+          rm -rf node_modules
+          npm ci --production --ignore-scripts
+
+      - name: Login to Azure
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZUREAPPSERVICE_CLIENTID_4E59161012F5456993177081E2B55E2A }}
+          tenant-id: ${{ secrets.AZUREAPPSERVICE_TENANTID_712DDDF4405843558625AF057B93CF52 }}
+          subscription-id: ${{ secrets.AZUREAPPSERVICE_SUBSCRIPTIONID_30E9CFD9EE5041E99350D356425EB2E7 }}
+
+      - name: Deploy to Azure Web App
+        uses: azure/webapps-deploy@v3
+        with:
+          app-name: 'twilight-fleetzen-app'
+          slot-name: 'Production'
+          package: .

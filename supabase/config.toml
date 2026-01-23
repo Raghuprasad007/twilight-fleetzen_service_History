@@ -1,0 +1,15 @@
+project_id = "fpmfqdhyfclwtpqhhhtp"
+
+# Email sending function (if you have one)
+[functions.send-email]
+enabled = true
+verify_jwt = true
+import_map = "./functions/send-email/deno.json"
+entrypoint = "./functions/send-email/index.ts"
+
+# Document expiry notification function
+[functions.document-expiry-notifications]
+enabled = true
+verify_jwt = false  # Set to false because pg_cron will call it directly
+# No import_map needed for this function
+entrypoint = "./functions/document-expiry-notifications/index.ts"

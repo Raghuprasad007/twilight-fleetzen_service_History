@@ -1,0 +1,94 @@
+DECLARE
+    summary_data JSONB;
+BEGIN
+    WITH driver_payouts AS (
+        SELECT
+            sli.driver_id,
+            d.full_name AS driver_name,
+            -- Aggregate all line items for one driver into a summary object
+            jsonb_build_object(
+                'total_net_paid', SUM(sli.net_amount_paid),
+                'pair_payouts', jsonb_agg(
+                    jsonb_build_object(
+                        'pair_key', sli.pair_key,
+                        'gross_earnings', sli.net_amount_paid + sli.advance_deducted + sli.penalty_deducted,
+                        'advance_deducted', sli.advance_deducted,
+                        'penalty_deducted', sli.penalty_deducted,
+                        'net_amount_paid', sli.net_amount_paid
+                    )
+                )
+            ) as payout_details
+        FROM public.dpay_settlement_details sli
+        JOIN public.drivers d ON sli.driver_id = d.driver_id
+        WHERE sli.settlement_id = settlement_id_in::uuid
+        GROUP BY sli.driver_id, d.full_name
+    )
+    SELECT jsonb_build_object(
+        -- Get the main settlement batch details
+        'summary', (SELECT to_jsonb(s) FROM public.dpay_settlements s WHERE s.settlement_id = settlement_id_in),
+        -- Get the list of drivers and their summarized payouts
+        'driver_payouts', (SELECT jsonb_agg(dp) FROM driver_payouts dp)
+    )
+    INTO summary_data;
+
+    RETURN summary_data;
+END;
+
+
+
+
+
+
+
+
+
+/////////////////////////////////////////////////////////////////////////////
+
+
+BEGIN
+    RETURN (
+        WITH staff_payouts AS (
+            SELECT
+                sli.staff_id,
+                sli.staff_type,
+                CASE 
+                    WHEN sli.staff_type = 'Driver' THEN d.full_name
+                    WHEN sli.staff_type = 'Helper' THEN h.full_name
+                    ELSE 'Unknown Staff'
+                END AS staff_name,
+                jsonb_build_object(
+                    'total_net_paid', SUM(sli.net_amount_paid),
+                    'pair_payouts', jsonb_agg(
+                        jsonb_build_object(
+                            'pair_key', sli.pair_key,
+                            'gross_earnings', sli.net_amount_paid + COALESCE(sli.advance_deducted, 0) + COALESCE(sli.penalty_deducted, 0),
+                            'advance_deducted', COALESCE(sli.advance_deducted, 0),
+                            'penalty_deducted', COALESCE(sli.penalty_deducted, 0),
+                            'net_amount_paid', sli.net_amount_paid
+                        )
+                    )
+                ) as payout_details
+            FROM public.dpay_settlement_details sli
+            LEFT JOIN public.drivers d ON sli.staff_id = d.driver_id AND sli.staff_type = 'Driver'
+            LEFT JOIN public.helpers h ON sli.staff_id = h.helper_id AND sli.staff_type = 'Helper'
+            WHERE sli.settlement_id = settlement_id_in
+            GROUP BY sli.staff_id, sli.staff_type, 
+                     CASE 
+                         WHEN sli.staff_type = 'Driver' THEN d.full_name
+                         WHEN sli.staff_type = 'Helper' THEN h.full_name
+                         ELSE 'Unknown Staff'
+                     END
+        )
+        SELECT jsonb_build_object(
+            'summary', (SELECT to_jsonb(s) FROM public.dpay_settlements s WHERE s.settlement_id = settlement_id_in),
+            'driver_payouts', (SELECT jsonb_agg(
+                jsonb_build_object(
+                    'staff_id', sp.staff_id,
+                    'staff_type', sp.staff_type,
+                    'staff_name', sp.staff_name,
+                    'payout_details', sp.payout_details
+                )
+            ) FROM staff_payouts sp)
+        )
+    );
+END;

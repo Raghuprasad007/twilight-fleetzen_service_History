@@ -1,0 +1,87 @@
+# Step-by-step
+
+1. It tries to call `log_debug(...)`. If that function doesn’t exist, it silently skips logging.
+
+2.  Counts transactions for this trip where `status != 'Unsettled'`.
+    If any exist, it logs a message (if possible) and raises an error: “Cannot edit trip, transactions already settled”.
+
+3. Deletes all Unsettled `dpay_transactions` for this trip so it can recreate them from scratch for the new state.
+
+4. Decide what kind of payment applies now (`v_payment_decision`)
+   Based on the trip’s new status:
+    `Scheduled` or `In-Progress` → NO_PAYMENT (don’t create any earnings yet)
+    `Completed` → FULL_PAYMENT (create full earnings)
+
+    `Cancelled` or `Breakdown` → look up the latest `trip_events` row for this trip and use its `payment_decision` (fallback to NO_PAYMENT if missing).
+     (This lets business handle cancel/breakdown cases like “only pay halt batta”.)
+
+5. Create earnings for each Driver on the trip
+   Loops through staff assignments for this trip where `staff_type = 'Driver'`.
+
+    If `NO_PAYMENT` → skip.
+    Otherwise:
+
+      Fetch the route rule for this trip’s `service_id` (latest by `effective_from_date`).
+      Fetch the driver’s payment option (e.g., `BATTA_AND_SALARY`, `ONLY_BATTA`, `ONLY_SALARY`).
+      Use trip’s departure time (`NEW.departure_datetime`) as the `transaction_date` (note the “FIXED” comments switched from `NOW()` to the trip date).
+
+     For `FULL_PAYMENT`:
+
+      If `BATTA_AND_SALARY`: insert two transactions for the driver:
+
+        `Batta_Earned` with `v_route_rule.batta_amount`
+        `Salary_Earned` with `v_route_rule.salary_component`
+      If `ONLY_BATTA`: insert one `Batta_Earned=batta_amount+salary_component`.
+      If `ONLY_SALARY`: insert one `Salary_Earned=batta_amount+salary_component`.
+
+     Extra driver rule (bonuses/adjustments):
+
+      Looks up `dpay_staff_rules` for this driver that are active on the trip date and (optionally) match the service.
+      If found, insert an `Added_Salary` transaction with that `extra_amount`.
+
+     For `ONLY_HALT_BATTA`:
+
+      Insert a `Halt_Batta_Earned` with `v_route_rule.halt_batta_amount`.
+
+     All these new transactions are created as `Unsettled` (i.e., ready to be settled later).
+
+6. Create earnings for each Helper on the trip
+   Loops through staff assignments where `staff_type = 'Helper'`.
+
+    If `NO_PAYMENT` → skip.
+    Fetch the same route rule for the trip’s service.
+    Use `NEW.departure_datetime` as the `transaction_date`.
+
+   For `FULL_PAYMENT`:
+
+    Insert `Batta_Earned` with `helper_batta_amount` (defaults to 650 if null).
+    If `helper_salary_component > 0`, also insert `Salary_Earned`.
+
+   For `ONLY_HALT_BATTA`:
+
+    Insert `Halt_Batta_Earned` with `helper_halt_batta_amount` (defaults to 300 if null).
+
+   (Helper transactions are also created as `Unsettled`.)
+
+7. Return the updated row
+   The trigger ends with `RETURN NEW;` so the trip update proceeds (unless it was blocked by the safety check).
+
+
+        # Notable details / assumptions
+
+ Every new transaction gets a fresh `transaction_id` (`gen_random_uuid()`), `status = 'Unsettled'`, and `transaction_date = NEW.departure_datetime`.
+ It assumes a route rule exists for the `service_id`. If none exists, some amounts could end up `NULL` (you’ve added safe defaults for some helper amounts but not for all driver fields).
+ The “latest event” is purely by timestamp desc (not filtered by type), which is fine if your events are modeled consistently.
+
+That’s the whole flow!
+
+# Quick mental model
+
+ Block edits if any money for this trip has already moved past “Unsettled”.
+ Else, erase draft earnings and rebuild them from:
+
+   Trip status (Completed → full pay, Cancelled/Breakdown → event-driven decision, Scheduled/In-Progress → none)
+   Route rule (how much batta/salary/halt batta)
+   Driver payment option (which components apply)
+   Extra driver rules (date/service-scoped adjustments)
+   Trip date is the transaction date for consistency
