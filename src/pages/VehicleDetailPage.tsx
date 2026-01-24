@@ -17,11 +17,10 @@ import VehicleStatusBadge from '@/components/vehicles/VehicleStatusBadge';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import VehicleForm from '@/components/vehicles/VehicleForm';
 import TripsList from '@/components/trips/TripsList';
-import VehicleDocumentsTab from '@/components/compliance/VehicleDocumentTab';
-import DocumentForm from '@/components/compliance/DocumentForm';
 import { addDays } from 'date-fns';
 import { useToast } from '@/hooks/use-toast';
-import { ServiceHistoryTab } from '@/components/vehicles/ServiceHistoryTab';
+
+
 import VehicleHealthScoreComponent from '@/components/vehicles/VehicleHealthScore';
 import { calculateHealthScore } from '@/utils/calculateHealthScore';
 import { getMockHealthData, MOCK_SERVICE_EVENTS } from '@/utils/mockServiceData';
@@ -98,9 +97,7 @@ const VehicleDetailPage: React.FC = () => {
   // Date range filter for trips
   const [tripDateRange, setTripDateRange] = useState<DateRange | undefined>(undefined);
   const [editOpen, setEditOpen] = useState(false);
-  const [documentFormOpen, setDocumentFormOpen] = useState(false);
-  const [selectedDocument, setSelectedDocument] = useState<VehicleDocument | null>(null);
-  const [isRenewing, setIsRenewing] = useState(false);
+
 
   // Calculate last 30 days date range
   const today = new Date();
@@ -287,72 +284,7 @@ const VehicleDetailPage: React.FC = () => {
   }, [trips, tripDateRange]);
 
   // Document handlers
-  const handleViewDocument = (document: VehicleDocument) => {
-    if (document.file_url) {
-      // Try to open the file
-      window.open(document.file_url, '_blank');
-    } else {
-      // Show document details instead of error
-      toast({
-        title: "Document Details",
-        description: `${document.document_type ? formatDocumentType(document.document_type) : 'Unknown document'} for ${document.vehicle_number}${document.document_number ? ` (${document.document_number})` : ''}. No file uploaded.`,
-        variant: "default"
-      });
-    }
-  };
 
-  const handleRenewDocument = (document: VehicleDocument) => {
-    setSelectedDocument(document);
-    setIsRenewing(true);
-    setDocumentFormOpen(true);
-  };
-
-  const handleAddDocument = () => {
-    setSelectedDocument(null);
-    setIsRenewing(false);
-    setDocumentFormOpen(true);
-  };
-
-  const handleDocumentFormSuccess = async () => {
-    setDocumentFormOpen(false);
-    setSelectedDocument(null);
-    setIsRenewing(false);
-
-    // Refresh vehicle documents with manual join
-    const { data: documentsData, error: documentsError } = await (supabase as any)
-      .from('vehicle_documents')
-      .select('*')
-      .eq('vehicle_number', vehicle_number)
-      .order('issue_date', { ascending: false });
-
-    if (!documentsError) {
-      // Fetch document types
-      const { data: docTypesData } = await (supabase as any)
-        .from('document_types')
-        .select('name, is_renewable');
-
-      const docTypesMap = new Map(docTypesData?.map((dt: any) => [dt.name, dt]));
-
-      const enhancedDocuments = documentsData?.map((doc: any) => ({
-        ...doc,
-        document_type_details: docTypesMap.get(doc.document_type) || null
-      }));
-
-      setVehicleDocuments(enhancedDocuments || []);
-    }
-
-    toast({
-      title: "Success",
-      description: isRenewing ? "Document renewed successfully" :
-        selectedDocument ? "Document updated successfully" : "Document added successfully"
-    });
-  };
-
-  const handleDocumentFormClose = () => {
-    setDocumentFormOpen(false);
-    setSelectedDocument(null);
-    setIsRenewing(false);
-  };
 
   // Loading skeletons
   if (loading) {
@@ -422,9 +354,8 @@ const VehicleDetailPage: React.FC = () => {
         <TabsList className="mb-6 border-b border-gray-200 flex gap-8 bg-transparent px-0">
           <TabsTrigger value="details" className={`pb-3 px-0 text-base font-semibold rounded-none border-b-2 transition-all ${activeTab === 'details' ? 'border-blue-600 text-blue-700' : 'border-transparent text-muted-foreground hover:text-blue-700'}`}>Details</TabsTrigger>
           <TabsTrigger value="activity" className={`pb-3 px-0 text-base font-semibold rounded-none border-b-2 transition-all ${activeTab === 'activity' ? 'border-blue-600 text-blue-700' : 'border-transparent text-muted-foreground hover:text-blue-700'}`}>Trips & Performance</TabsTrigger>
-          <TabsTrigger value="documents" className={`pb-3 px-0 text-base font-semibold rounded-none border-b-2 transition-all ${activeTab === 'documents' ? 'border-blue-600 text-blue-700' : 'border-transparent text-muted-foreground hover:text-blue-700'}`}>Documents</TabsTrigger>
+
           <TabsTrigger value="financials" className={`pb-3 px-0 text-base font-semibold rounded-none border-b-2 transition-all ${activeTab === 'financials' ? 'border-blue-600 text-blue-700' : 'border-transparent text-muted-foreground hover:text-blue-700'}`}>Financials & Logs</TabsTrigger>
-          <TabsTrigger value="maintenance" className={`pb-3 px-0 text-base font-semibold rounded-none border-b-2 transition-all ${activeTab === 'maintenance' ? 'border-blue-600 text-blue-700' : 'border-transparent text-muted-foreground hover:text-blue-700'}`}>Maintenance & Docs</TabsTrigger>
         </TabsList>
         {/* Details Tab */}
         <TabsContent value="details">
@@ -557,42 +488,11 @@ const VehicleDetailPage: React.FC = () => {
           </Card>
         </TabsContent>
         {/* Documents Tab */}
-        <TabsContent value="documents">
-          <VehicleDocumentsTab
-            documents={vehicleDocuments as any}
-            vehicleNumber={vehicle.vehicle_number}
-            onViewDocument={handleViewDocument}
-            onRenewDocument={handleRenewDocument}
-            onAddDocument={handleAddDocument}
-            isLoading={loading}
-          />
-        </TabsContent>
-        {/* Maintenance & Docs Tab */}
-        <TabsContent value="maintenance">
-          <ServiceHistoryTab vehicleNumber={vehicle.vehicle_number} />
-        </TabsContent>
+
       </Tabs>
 
       {/* Document Form Sheet */}
-      <Sheet open={documentFormOpen} onOpenChange={setDocumentFormOpen}>
-        <SheetContent side="right" className="w-full sm:max-w-4xl p-0 flex flex-col overflow-y-auto">
-          <SheetHeader className="px-6 py-4 border-b">
-            <SheetTitle>
-              {isRenewing ? 'Renew Document' :
-                selectedDocument ? 'Edit Document' : 'Add New Document'}
-            </SheetTitle>
-          </SheetHeader>
-          <div className="flex-1">
-            <DocumentForm
-              document={selectedDocument as any}
-              onClose={handleDocumentFormClose}
-              onSuccess={handleDocumentFormSuccess}
-              isRenewing={isRenewing}
-              prefilledVehicle={vehicle.vehicle_number}
-            />
-          </div>
-        </SheetContent>
-      </Sheet>
+
     </div>
   );
 };
