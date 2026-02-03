@@ -7,6 +7,8 @@ import { Database } from '@/integrations/supabase/types';
 import { cn } from '@/lib/utils';
 import { useIsMobile } from '@/hooks/use-mobile';
 
+import { MOCK_SCHEDULE_STOPS } from '@/data/mock_schedule_stops';
+
 type ServicePoint = {
   departure_time: string;
   boarding_point: string;
@@ -27,7 +29,22 @@ interface RouteTimelineProps {
 
 const RouteTimeline: React.FC<RouteTimelineProps> = ({ servicePoints, sourceCity, destinationCity }) => {
   const isMobile = useIsMobile();
-  const points = (Array.isArray(servicePoints) ? servicePoints : []) as ServicePoint[];
+
+  // Use mock data if servicePoints is empty or not an array, otherwise use provided points
+  // We prioritize the CSV data as requested by the user for this specific UI task
+  const hasServicePoints = Array.isArray(servicePoints) && servicePoints.length > 0;
+
+  const points = hasServicePoints
+    ? (servicePoints as ServicePoint[])
+    : MOCK_SCHEDULE_STOPS.map((stop: any) => ({
+      departure_time: stop.departure_time,
+      boarding_point: stop.point_name,
+      address: stop.address,
+      city: stop.city,
+      is_van_pickup: stop.is_van_pickup,
+      is_food_point: stop.is_food_point,
+      is_popular: false
+    })) as ServicePoint[];
 
   if (points.length === 0) {
     return (
