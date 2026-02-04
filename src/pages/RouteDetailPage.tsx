@@ -121,6 +121,58 @@ const RouteDetailPage = () => {
     );
   }
 
+  // Fetch schedule stops from DB
+  const { data: dbScheduleStops } = useQuery({
+    queryKey: ['schedule_stops', service_id],
+    queryFn: async () => {
+      // 1. Get the latest schedule for this service
+      const { data: schedules, error: scheduleError } = await supabase
+        .from('service_schedules')
+        .select('id')
+        .eq('service_id', service_id!)
+        .order('version', { ascending: false })
+        .limit(1);
+
+      if (scheduleError) {
+        console.error('Error fetching schedules:', scheduleError);
+        return null;
+      }
+
+      if (!schedules || schedules.length === 0) return null;
+
+      const scheduleId = schedules[0].id;
+
+      // 2. Get stops for this schedule
+      const { data: stops, error: stopsError } = await supabase
+        .from('schedule_stops')
+        .select('*')
+        .eq('schedule_id', scheduleId)
+        .order('sequence_order');
+
+      if (stopsError) {
+        console.error('Error fetching stops:', stopsError);
+        return null;
+      }
+
+      return stops;
+    },
+    enabled: !!service_id && service_id !== '1046', // Skip for legacy mock ID
+  });
+
+  // Transform DB stops to ServicePoint format
+  const dbServicePoints = dbScheduleStops?.map(stop => ({
+    departure_time: stop.departure_time || '',
+    boarding_point: stop.point_name,
+    address: stop.address || '',
+    city: stop.city || '',
+    is_van_pickup: stop.point_type === 'van_pickup',
+    is_food_point: stop.point_type === 'rest' || stop.point_type === 'food_point',
+  }));
+
+  const finalServicePoints = (dbServicePoints && dbServicePoints.length > 0)
+    ? dbServicePoints
+    : service.service_points;
+
   const mgData = service.mg_data && typeof service.mg_data === 'object' && !Array.isArray(service.mg_data) ? service.mg_data : null;
 
   const mgKeyOrder = ["route", "kms", "fuelMileage", "fuelQty", "fuelPrice", "fuelCost", "maintenance", "tyres", "stateTax", "aitp", "entry", "staffSalary", "parkingAndCleaning", "blanketsWashing", "water", "insurance", "adBlue", "miscellaneous", "others", "total"];
@@ -223,9 +275,10 @@ const RouteDetailPage = () => {
         {/* Right Column */}
         <div className="lg:col-span-3">
           <RouteTimeline
-            servicePoints={service.service_points}
+            servicePoints={finalServicePoints}
             sourceCity={service.source_city || ''}
             destinationCity={service.destination_city || ''}
+            scheduleId={service.service_id}
           />
         </div>
       </div>
