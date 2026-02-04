@@ -19,15 +19,40 @@ type ServicePoint = {
   landmark?: string;
 };
 
+import { MOCK_SCHEDULE_STOPS } from '@/data/mock_schedule_stops';
+
 interface RouteTimelineProps {
   servicePoints: any;
   sourceCity: string;
   destinationCity: string;
+  scheduleId?: string;
 }
 
-const RouteTimeline: React.FC<RouteTimelineProps> = ({ servicePoints, sourceCity, destinationCity }) => {
+const RouteTimeline: React.FC<RouteTimelineProps> = ({ servicePoints, sourceCity, destinationCity, scheduleId }) => {
   const isMobile = useIsMobile();
-  const points = (Array.isArray(servicePoints) ? servicePoints : []) as ServicePoint[];
+
+  let points = (Array.isArray(servicePoints) ? servicePoints : []) as ServicePoint[];
+
+  // Fallback to mock data for specific route or if servicePoints is empty but scheduleId exists in mock
+  if (points.length === 0 && scheduleId) {
+    let mockData = null;
+    if (scheduleId === '1046') {
+      mockData = MOCK_SCHEDULE_STOPS['2a32f8bf-7e7f-497a-aaf2-888c14ce901c'];
+    } else if (MOCK_SCHEDULE_STOPS[scheduleId]) {
+      mockData = MOCK_SCHEDULE_STOPS[scheduleId];
+    }
+
+    if (mockData) {
+      points = mockData.map(stop => ({
+        departure_time: stop.departure_time || '',
+        boarding_point: stop.point_name,
+        address: stop.address || '',
+        city: stop.city || '',
+        is_van_pickup: stop.is_van_pickup || stop.point_type === 'van_pickup',
+        is_food_point: stop.point_type === 'rest' || stop.point_type === 'food_point',
+      }));
+    }
+  }
 
   if (points.length === 0) {
     return (
